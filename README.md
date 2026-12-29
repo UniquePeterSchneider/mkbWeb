@@ -40,10 +40,10 @@ python app.py
 
 Then open `http://127.0.0.1:5000`.
 
-By default the SQLite database is `mkb.db` next to `app.py`. For a hosted service with persistent storage, set for example:
+By default the SQLite database is `/var/data/mkb-recipes.db`, suitable for a Render persistent disk. You can override this path with the `DATABASE_PATH` environment variable, for example:
 
 ```text
-DATABASE_PATH=/var/data/mkb.db
+DATABASE_PATH=/var/data/mkb-recipes.db
 ```
 
 ## Login behavior

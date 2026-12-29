@@ -504,12 +504,13 @@
     const visible = visibleIds.length;
     noResults.classList.toggle('d-none', visible !== 0);
 
-    // The first matching entry becomes the selection whenever the search changes.
-    // This also loads its description immediately in the right-hand panel.
+    // Keep the current selection whenever it remains visible. Only choose the
+    // first matching entry when there is no selection or the current selection
+    // is hidden by the active search filter.
     if (visible > 0) {
-      const firstVisibleId = visibleIds[0];
-      if (selectedId !== firstVisibleId || editing) {
-        selectedId = firstVisibleId;
+      const selectionIsVisible = visibleIds.includes(selectedId);
+      if (!selectionIsVisible) {
+        selectedId = visibleIds[0];
         editing = false;
         showViewMode();
       } else {
