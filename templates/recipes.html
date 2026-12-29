@@ -489,6 +489,27 @@
     });
   }
 
+  // Keep the selected entry inside the scrollable list's visible area.
+  // This is especially important after a redirect back from saving a new or
+  // edited recipe, when the browser otherwise restores the list at the top.
+  function ensureSelectedEntryVisible() {
+    if (selectedId === null) return;
+
+    const selectedButton = entryList.querySelector(
+      `.entry-item[data-recipe-id="${selectedId}"]`
+    );
+    if (!selectedButton || selectedButton.classList.contains('d-none')) return;
+
+    const listRect = entryList.getBoundingClientRect();
+    const itemRect = selectedButton.getBoundingClientRect();
+
+    if (itemRect.top < listRect.top) {
+      entryList.scrollTop -= listRect.top - itemRect.top;
+    } else if (itemRect.bottom > listRect.bottom) {
+      entryList.scrollTop += itemRect.bottom - listRect.bottom;
+    }
+  }
+
   function filterEntries() {
     const term = searchInput.value.trim().toLocaleLowerCase();
     const visibleIds = [];
@@ -646,5 +667,9 @@
   }
 
   filterEntries();
+
+  // Run after filtering and rendering so the selected row's final position
+  // is known. The list is the only element whose scroll position is changed.
+  requestAnimationFrame(ensureSelectedEntryVisible);
 </script>
 {% endblock %}
