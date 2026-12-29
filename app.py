@@ -3,7 +3,6 @@ import os
 import sqlite3
 from functools import wraps
 from pathlib import Path
-import libsql_client
 
 import bleach
 import markdown
@@ -12,7 +11,7 @@ from markupsafe import Markup
 from werkzeug.security import check_password_hash, generate_password_hash
 
 BASE_DIR = Path(__file__).resolve().parent
-DATABASE_PATH = Path(os.environ.get("DATABASE_PATH", BASE_DIR / "mkb.db"))
+DATABASE_PATH = Path(os.environ.get("DATABASE_PATH", "/var/data/mkb-recipes.db"))
 SECRET_KEY = os.environ.get("SECRET_KEY", "change-me-in-production")
 EDITOR_PASSWORD = os.environ.get("EDITOR_PASSWORD")
 
@@ -34,20 +33,23 @@ app.config.update(
 )
 
 
-# Initialize Turso / libSQL client
+# Use the SQLite database on Render's persistent disk (or DATABASE_PATH locally).
 def get_db():
-    if 'db' not in g:
-        g.db = libsql_client.create_client_sync(
-            url = os.environ.get("TURSO_DATABASE_URL", ""), # os.environ.get("TURSO_DATABASE_URL"),
-            auth_token=os.environ.get("TURSO_AUTH_TOKEN") # os.environ.get("TURSO_AUTH_TOKEN")
-        )
+    if "db" not in g:
+        DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        g.db = sqlite3.connect(DATABASE_PATH)
+        g.db.row_factory = sqlite3.Row
     return g.db
+
 
 @app.teardown_appcontext
 def close_db(exception):
-    db = g.pop('db', None)
+    db = g.pop("db", None)
     if db is not None:
+        if exception is not None:
+            db.rollback()
         db.close()
+
 
 def init_db():
     db = get_db()
@@ -60,6 +62,7 @@ def init_db():
         )
         """
     )
+    db.commit()
 
 
 def login_required(view):
@@ -163,7 +166,7 @@ def index():
 def render_recipe_page(selected_id=None, edit_mode=False, searchterm="", edit_name_value=None, edit_text_value=None):
     rows = get_db().execute(
         "SELECT id, name, text FROM entries ORDER BY name COLLATE NOCASE"
-    ).rows
+    ).fetchall()
     recipes_data = [
         {
             "id": row["id"],
@@ -212,12 +215,13 @@ def recipe_new():
             "INSERT INTO entries (name, text) VALUES (?, ?)",
             (name, ""),
         )
-    except libsql_client.LibsqlError:
+        db.commit()
+    except sqlite3.Error:
         logger.exception("Failed to create entry")
         flash("The entry could not be created. Please try again.", "danger")
         return redirect(url_for("recipes", searchterm=searchterm))
 
-    return redirect(url_for("recipes", selected=result.last_insert_rowid, edit=1, searchterm=searchterm))
+    return redirect(url_for("recipes", selected=result.lastrowid, edit=1, searchterm=searchterm))
 
 
 @app.route("/recipes/<int:recipe_id>/rename", methods=["POST"])
@@ -232,12 +236,12 @@ def recipe_rename(recipe_id):
 
     db = get_db()
     try:
-        result = db.execute(
+        db.execute(
             "UPDATE entries SET name = ? WHERE id = ?",
             (name, recipe_id),
         )
-    except libsql_client.LibsqlError:
-
+        db.commit()
+    except sqlite3.Error:
         logger.exception("Failed to rename entry %s", recipe_id)
         flash("The entry could not be renamed. Please try again.", "danger")
         return redirect(url_for("recipes", selected=recipe_id, searchterm=searchterm))
@@ -258,12 +262,12 @@ def recipe_edit(recipe_id):
 
     db = get_db()
     try:
-        result = db.execute(
+        db.execute(
             "UPDATE entries SET name = ?, text = ? WHERE id = ?",
             (name, text, recipe_id),
         )
-    except libsql_client.LibsqlError:
-
+        db.commit()
+    except sqlite3.Error:
         logger.exception("Failed to save entry %s", recipe_id)
         flash("The entry could not be saved. Your changes are still in the editor.", "danger")
         return render_recipe_page(
@@ -283,8 +287,9 @@ def recipe_delete(recipe_id):
     searchterm = request.form.get("searchterm", "")
     db = get_db()
     try:
-        result = db.execute("DELETE FROM entries WHERE id = ?", (recipe_id,))
-    except libsql_client.LibsqlError:
+        db.execute("DELETE FROM entries WHERE id = ?", (recipe_id,))
+        db.commit()
+    except sqlite3.Error:
         logger.exception("Failed to delete entry %s", recipe_id)
         flash("The entry could not be deleted. Please try again.", "danger")
         return redirect(url_for("recipes", selected=recipe_id, searchterm=searchterm))
