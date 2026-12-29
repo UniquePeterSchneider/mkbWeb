@@ -160,58 +160,67 @@
       margin: 18mm;
     }
 
-    html, body {
+    html,
+    body {
+      display: block !important;
+      width: auto !important;
       height: auto !important;
+      min-height: 0 !important;
+      margin: 0 !important;
+      padding: 0 !important;
       overflow: visible !important;
       background: #fff !important;
     }
 
-    body * {
-      visibility: hidden !important;
+    /* Remove every other body-level section from print flow. Hiding with
+       visibility alone preserves layout space and can create a blank page. */
+    body > :not(#print-area) {
+      display: none !important;
     }
 
-    .print-area,
-    .print-area * {
-      visibility: visible !important;
-    }
-
-    .print-area {
+    #print-area {
       display: block !important;
-      position: absolute !important;
-      top: 0 !important;
-      left: 0 !important;
-      width: 100% !important;
+      position: static !important;
+      float: none !important;
+      box-sizing: border-box !important;
+      width: auto !important;
+      height: auto !important;
+      min-height: 0 !important;
+      max-height: none !important;
       margin: 0 !important;
       padding: 0 !important;
+      overflow: visible !important;
       color: #000 !important;
       background: #fff !important;
       font-size: 11pt;
       line-height: 1.5;
+      break-after: auto !important;
+      page-break-after: auto !important;
     }
 
-    .print-area h1 {
+    #print-area h1 {
       font-size: 22pt;
       margin: 0 0 12pt;
     }
 
-    .print-area h2 { font-size: 17pt; }
-    .print-area h3 { font-size: 14pt; }
-    .print-area p,
-    .print-area ul,
-    .print-area ol,
-    .print-area blockquote,
-    .print-area pre {
+    #print-area h2 { font-size: 17pt; }
+    #print-area h3 { font-size: 14pt; }
+    #print-area p,
+    #print-area ul,
+    #print-area ol,
+    #print-area blockquote,
+    #print-area pre {
       margin-bottom: 9pt;
     }
 
-    .print-area pre {
+    #print-area pre {
       white-space: pre-wrap;
       overflow-wrap: anywhere;
       border: 1px solid #ccc;
       padding: 8pt;
     }
 
-    .print-area a {
+    #print-area a {
       color: #000 !important;
       text-decoration: underline;
     }
